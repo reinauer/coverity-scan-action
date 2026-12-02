@@ -81,49 +81,45 @@ runs:
           exit 0
         fi
         echo "hash=${hash}" >> $GITHUB_OUTPUT
+        echo "archive=${RUNNER_TEMP}/cov-analysis-${hash}.tar.gz" >> "$GITHUB_OUTPUT"
       shell: bash
       env:
         TOKEN: ${{ inputs.token }}
 
-    # Try to cache the tool to avoid downloading 1GB+ archive on every run.
-    # Cache miss will add ~30s to create, but cache hit will save minutes.
-    - name: Cache Coverity Build Tool
+    # cov-configure writes compiler templates into the extracted tool directory.
+    - name: Cache Coverity Build Tool archive
       if: steps.coverity-cache-lookup.outputs.skipped != 'true'
       id: cov-build-cache
       uses: actions/cache@v4
       with:
-        path: ${{ inputs.working-directory }}/cov-analysis
-        key: cov-build-${{ inputs.build_language }}-${{ inputs.build_platform }}-${{ steps.coverity-cache-lookup.outputs.hash }}
+        path: ${{ steps.coverity-cache-lookup.outputs.archive }}
+        key: cov-archive-${{ inputs.build_language }}-${{ inputs.build_platform }}-${{ steps.coverity-cache-lookup.outputs.hash }}
 
     - name: Download Coverity Build Tool (${{ inputs.build_language }} / ${{ inputs.build_platform }})
       if: steps.coverity-cache-lookup.outputs.skipped != 'true' && steps.cov-build-cache.outputs.cache-hit != 'true'
       run: |
         curl https://scan.coverity.com/download/${{ inputs.build_language }}/${{ inputs.build_platform }} \
           --no-progress-meter \
-          --output cov-analysis.tar.gz \
+          --output "$ARCHIVE" \
           --data "token=${TOKEN}&project=${{ steps.project.outputs.project }}"
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
+        ARCHIVE: ${{ steps.coverity-cache-lookup.outputs.archive }}
         TOKEN: ${{ inputs.token }}
-
-    - if: steps.coverity-cache-lookup.outputs.skipped != 'true' && steps.cov-build-cache.outputs.cache-hit != 'true'
-      run: mkdir cov-analysis
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
-    - if: steps.coverity-cache-lookup.outputs.skipped != 'true' && steps.cov-build-cache.outputs.cache-hit != 'true'
-      run: tar -xzf cov-analysis.tar.gz --strip 1 -C cov-analysis
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
 
     - name: Build with cov-build
       if: steps.coverity-cache-lookup.outputs.skipped != 'true'
       run: |
-        export PATH="${PWD}/cov-analysis/bin:${PATH}"
+        tool_dir=$(mktemp -d "${RUNNER_TEMP}/cov-analysis.XXXXXX")
+        tar -xzf "$ARCHIVE" --strip-components=1 -C "$tool_dir"
+        export PATH="${tool_dir}/bin:${PATH}"
         cov-configure ${{ inputs.configure }}
         cov-build --dir cov-int ${{ inputs.command }}
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        ARCHIVE: ${{ steps.coverity-cache-lookup.outputs.archive }}
 
     - name: Archive results
       if: steps.coverity-cache-lookup.outputs.skipped != 'true'
