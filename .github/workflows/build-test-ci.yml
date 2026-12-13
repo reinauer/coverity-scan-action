@@ -20,6 +20,9 @@ jobs:
 
     - uses: actions/checkout@v4
 
+    - name: Check submission responses
+      run: bash tests/submit.sh
+
     # Create fake source to build.
     - name: Generate source
       run: echo "int main(){}" > test.c

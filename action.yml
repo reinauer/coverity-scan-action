@@ -126,17 +126,15 @@ runs:
       run: tar -czvf cov-int.tgz cov-int
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+
     - name: Submit results to Coverity Scan
       if: steps.coverity-cache-lookup.outputs.skipped != 'true'
-      run: |
-        curl \
-          --form token="${TOKEN}" \
-          --form email="${{ inputs.email }}" \
-          --form file=@cov-int.tgz \
-          --form version="${{ inputs.version }}" \
-          --form description="${{ inputs.description }}" \
-          "https://scan.coverity.com/builds?project=${{ steps.project.outputs.project }}"
+      run: bash "$GITHUB_ACTION_PATH/submit.sh"
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         TOKEN: ${{ inputs.token }}
+        EMAIL: ${{ inputs.email }}
+        VERSION: ${{ inputs.version }}
+        DESCRIPTION: ${{ inputs.description }}
+        PROJECT: ${{ steps.project.outputs.project }}
