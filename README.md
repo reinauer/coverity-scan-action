@@ -134,6 +134,19 @@ Here's a non-exhaustive list of projects using this action.
     description: ''
 ```
 
+## Submission status
+
+The `submission-status` output is `accepted` when Coverity acknowledges
+the upload. Analysis runs asynchronously. An occupied queue, an explicit
+submission quota refusal or HTTP 429 returns `skipped` and adds a notice
+and job summary. The job can finish successfully without a new scan.
+If the upload step never runs, the output is empty.
+
+Give the action step an `id` of `coverity` and use
+`if: steps.coverity.outputs.submission-status == 'accepted'` on steps
+that require a new submission. Authentication errors during upload,
+transport errors and unknown responses still fail the step.
+
 # Requirements
 
 These tools need to be available.  The default Ubuntu Linux container provides
