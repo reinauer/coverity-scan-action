@@ -14,9 +14,40 @@ status=$(curl --silent --show-error --output "$response" --write-out '%{http_cod
 # Coverity can return a queue rejection with HTTP 200. An accepted build
 # can have additional lines of advice after the acknowledgement.
 message=$(head -n 1 "$response")
-if [[ $status != 2[0-9][0-9] || ${message%$'\r'} != 'Build successfully submitted.' ]]; then
-    printf '::error::Coverity Scan did not accept the build (HTTP %s).\n' "$status"
-    printf 'Coverity response: %.200s\n' "${message:-<empty>}"
-    exit 1
+message=${message%$'\r'}
+if [[ $status == 2[0-9][0-9] && $message == 'Build successfully submitted.' ]]; then
+    if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+        echo 'status=accepted' >> "$GITHUB_OUTPUT"
+    fi
+    cat "$response"
+    exit 0
 fi
-cat "$response"
+
+# Only a temporary refusal is safe to skip. An HTTP 200 alone says
+# nothing about acceptance, and authentication failures need attention.
+reason=
+if [[ $status == 429 ]]; then
+    reason='Coverity rate limit reached'
+elif [[ $status == 2[0-9][0-9] ]]; then
+    case "$message" in
+        'Your build is already in the queue for analysis.'*)
+            reason='An earlier build is still queued for analysis' ;;
+        'Submission quota exceeded.'*)
+            reason='Coverity submission quota exceeded' ;;
+    esac
+fi
+if [[ -n $reason ]]; then
+    printf '::notice::Coverity submission skipped. %s.\n' "$reason"
+    if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+        echo 'status=skipped' >> "$GITHUB_OUTPUT"
+    fi
+    if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+        printf '### Coverity submission skipped\n\n%s. No new analysis was submitted for this run.\n' \
+            "$reason" >> "$GITHUB_STEP_SUMMARY"
+    fi
+    exit 0
+fi
+
+printf '::error::Coverity Scan did not accept the build (HTTP %s).\n' "$status"
+printf 'Coverity response: %.200s\n' "${message:-<empty>}"
+exit 1

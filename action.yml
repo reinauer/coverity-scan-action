@@ -52,6 +52,11 @@ inputs:
     default: coverity-scan-action ${{ github.repository }} / ${{ github.ref }}
     required: false
 
+outputs:
+  submission-status:
+    description: "accepted or skipped for a completed submission attempt"
+    value: ${{ steps.submit.outputs.status }}
+
 runs:
   using: composite
   steps:
@@ -128,6 +133,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
 
     - name: Submit results to Coverity Scan
+      id: submit
       if: steps.coverity-cache-lookup.outputs.skipped != 'true'
       run: bash "$GITHUB_ACTION_PATH/submit.sh"
       shell: bash
