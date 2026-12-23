@@ -42,6 +42,7 @@ check 201 "$accepted"$'\r\n Please ensure that the tool version matches.' 0 acce
 check 200 "$busy" 0 skipped
 check 200 "$busy Please wait till analysis finishes before uploading another build." 0 skipped
 check 200 'Submission quota exceeded.' 0 skipped
+check 200 'The build submission quota for this project has been reached. Next submission permitted on or after 2026-Dec-23  6:50 PM UTC' 0 skipped
 check 429 'Too Many Requests' 0 skipped
 check 200 '' 1
 check 200 '<html>Unexpected response</html>' 1
